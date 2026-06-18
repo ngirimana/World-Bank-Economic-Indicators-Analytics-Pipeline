@@ -153,7 +153,7 @@ def _resolve_run_params(
     if args.incremental:
         max_year = get_max_loaded_year(tracking_conn)
         if max_year is None:
-            logger.info("--incremental: no data found — running full load.")
+            logger.info("--incremental: no data found, running full load.")
             return args.from_step, WB_DATE_RANGE, None
         start_year = max_year - (WB_INCREMENTAL_LOOKBACK_YEARS - 1)
         current_year = dt.date.today().year

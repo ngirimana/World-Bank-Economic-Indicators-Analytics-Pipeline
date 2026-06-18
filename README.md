@@ -1,7 +1,7 @@
 # World Bank Economic Indicators Analytics Pipeline
 
 An end-to-end analytics engineering pipeline that ingests World Bank economic data,
-loads it into PostgreSQL, replicates it into ClickHouse, and transforms it using dbt —
+loads it into PostgreSQL, replicates it into ClickHouse, and transforms it using dbt,
 all orchestrated by Dagster and containerised with Docker Compose.
 
 ---
@@ -39,7 +39,7 @@ Dagster orchestrates every step above.
 | Field | Value |
 | --- | --- |
 | Provider | World Bank World Development Indicators (WDI) |
-| Authentication | **None required** — public REST API |
+| Authentication | **None required** (public REST API) |
 | Base URL | `https://api.worldbank.org/v2` |
 | Full URL | `https://api.worldbank.org/v2/country/all/indicator/SP.POP.TOTL;NY.GDP.MKTP.CD;FP.CPI.TOTL.ZG;SL.UEM.TOTL.ZS;NY.GDP.PCAP.CD?format=json&per_page=20000&date=2000:2024&source=2` |
 | Date range | 2000 – 2024 |
@@ -77,9 +77,9 @@ This will:
 
 1. Start PostgreSQL and ClickHouse (with schema initialisation).
 2. Build and run the ingestion container which executes the full pipeline:
-   - **Step 1** — Fetch World Bank API → load PostgreSQL (33,250 rows)
-   - **Step 2** — Replicate PostgreSQL → ClickHouse
-   - **Step 3** — Run dbt staging and mart models
+   - **Step 1**: Fetch World Bank API and load into PostgreSQL (33,250 rows)
+   - **Step 2**: Replicate PostgreSQL to ClickHouse
+   - **Step 3**: Run dbt staging and mart models
 3. Start the Dagster web server on <http://localhost:3000>.
 
 > **Note:** The `ingestion` service exits after the pipeline completes. That is expected. Watch its logs:
@@ -91,13 +91,13 @@ This will:
 ### 3. Re-run the pipeline manually
 
 ```bash
-# Full reload (safe to repeat — all steps are idempotent)
+# Full reload (safe to repeat, all steps are idempotent)
 docker compose run --rm ingestion python run_pipeline.py
 
-# Incremental — only fetch the last 2 years, replicate those years, rebuild marts
+# Incremental: only fetch the last 2 years, replicate those years, rebuild marts
 docker compose run --rm ingestion python run_pipeline.py --incremental
 
-# Auto-resume — reads ingestion_runs to find where the last run failed and picks up there
+# Auto-resume: reads ingestion_runs to find where the last run failed and picks up there
 docker compose run --rm ingestion python run_pipeline.py --resume
 
 # Manual step override (when you know which step to start from)
@@ -118,7 +118,7 @@ docker compose run --rm ingestion python run_pipeline.py --incremental --from-st
 
 ---
 
-## Dagster — Trigger the Pipeline Manually
+## Dagster: Trigger the Pipeline Manually
 
 1. Open <http://localhost:3000> in your browser.
 2. Click **Jobs** in the left sidebar.

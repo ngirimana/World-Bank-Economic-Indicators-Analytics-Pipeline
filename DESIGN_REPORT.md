@@ -1,4 +1,4 @@
-# Design Report — World Bank Economic Indicators Analytics Pipeline
+# Design Report: World Bank Economic Indicators Analytics Pipeline
 
 ---
 
@@ -23,7 +23,7 @@ flowchart LR
 
 ## 2. Data Flow Explanation
 
-### Step 1 — API Ingestion (Python → PostgreSQL)
+### Step 1: API Ingestion (Python to PostgreSQL)
 
 The `worldbank_client.py` module calls the World Bank V2 REST API using the
 combined multi-indicator endpoint:
@@ -35,8 +35,8 @@ https://api.worldbank.org/v2/country/all/indicator/
 ```
 
 The API returns a two-element JSON array:
-- Element `[0]` — pagination metadata (`page`, `pages`, `total`, `per_page`)
-- Element `[1]` — the record array
+- Element `[0]`: pagination metadata (`page`, `pages`, `total`, `per_page`)
+- Element `[1]`: the record array
 
 The client reads `pages` from metadata and loops through all pages automatically.
 Each raw record is normalised (null-safe extraction of country code, name, indicator
@@ -50,7 +50,7 @@ The `postgres_loader.py` module:
 3. Records run metadata in `ingestion_runs` (started, finished, record counts,
    status, errors).
 
-### Step 2 — Replication (PostgreSQL → ClickHouse)
+### Step 2: Replication (PostgreSQL to ClickHouse)
 
 The `clickhouse_loader.py` module:
 1. Queries PostgreSQL for the distinct set of `(year, indicator_code)` values
@@ -65,21 +65,21 @@ The `clickhouse_loader.py` module:
 This delete-then-insert pattern is the standard idempotency approach for
 ClickHouse MergeTree tables (which do not support traditional upserts).
 
-### Step 3 — dbt Transformations (ClickHouse)
+### Step 3: dbt Transformations (ClickHouse)
 
-**Staging layer** — `stg_worldbank_indicator_values` (VIEW):
+**Staging layer** (`stg_worldbank_indicator_values` VIEW):
 - Trims whitespace from string columns.
 - Casts `year` to `UInt16` and `value` to `Nullable(Float64)`.
 - Derives a human-readable `indicator_label`.
 - Adds an `is_aggregate` flag (True for non-sovereign entities such as income
   groups and regional aggregates).
 
-**Mart layer — `mart_country_year_economy`** (TABLE, MergeTree):
+**Mart layer: `mart_country_year_economy`** (TABLE, MergeTree):
 - Pivots the five indicators into one row per `(country_code, year)` using
   conditional aggregation (`maxIf`).
 - Produces a wide, analytics-ready table consumable by BI tools directly.
 
-**Mart layer — `mart_economic_growth_features`** (TABLE, MergeTree):
+**Mart layer: `mart_economic_growth_features`** (TABLE, MergeTree):
 - Builds on `mart_country_year_economy` to add ML feature engineering:
   - Year-over-year growth rates for population, GDP, GDP per capita.
   - 1-year lags for inflation, unemployment, GDP per capita.
@@ -87,7 +87,7 @@ ClickHouse MergeTree tables (which do not support traditional upserts).
 - Uses ClickHouse window functions (`lagInFrame` for lags, `avg()` for rolling
   averages) with an explicit named `WINDOW` clause.
 
-### Step 4 — Orchestration (Dagster)
+### Step 4: Orchestration (Dagster)
 
 Dagster coordinates the four ops in a single job (`worldbank_pipeline`):
 
@@ -185,8 +185,8 @@ PostgreSQL is the industry-standard relational database for transactional worklo
 ClickHouse is purpose-built for analytical workloads on large columnar datasets:
 - Column-oriented storage compresses repeated string values (country/indicator codes)
   extremely efficiently.
-- MergeTree partitioning by year allows single-partition deletes during reloads —
-  no full-table scans needed.
+- MergeTree partitioning by year allows single-partition deletes during reloads,
+  with no full-table scans needed.
 - ClickHouse window functions (`lagInFrame`, `avg() OVER`) provide the same
   analytical power as Snowflake/BigQuery, running entirely in-process.
 - The HTTP interface (port 8123) is natively supported by `dbt-clickhouse`.
@@ -195,7 +195,8 @@ ClickHouse is purpose-built for analytical workloads on large columnar datasets:
 
 dbt separates the *what* (SQL business logic) from the *how* (materialisation
 strategy, testing, documentation):
-- Models are version-controlled SQL — reviewable, testable, documentable.
+
+- Models are version-controlled SQL: reviewable, testable, and documentable.
 - Built-in test framework (`not_null`, `accepted_values`, `unique`) catches data
   quality issues before downstream consumers see them.
 - `ref()` and `source()` macros create a dependency graph dbt can compile and
@@ -252,7 +253,7 @@ Dagster provides structured orchestration with strong observability:
 - ~33,250 rows, 5 indicators, 25 years, ~266 entities.
 - Single-node PostgreSQL + ClickHouse, full-reload on every run (~minutes).
 
-### Short-term (10× — 300K rows)
+### Short-term (10x, up to 300K rows)
 
 - **Incremental loading in dbt**: Switch mart models to `materialized='incremental'`
   with `unique_key=(country_code, indicator_code, year)`. dbt-clickhouse will
@@ -262,18 +263,18 @@ Dagster provides structured orchestration with strong observability:
 - **Connection pooling**: Add PgBouncer in front of PostgreSQL for concurrent
   pipeline runs.
 
-### Medium-term (100× — 3M+ rows, multiple data sources)
+### Medium-term (100x, 3M+ rows, multiple data sources)
 
 - **Partition pruning in ClickHouse**: Already in place (partition by year). Add
   additional sources partitioned by (source_id, year).
 - **Dagster partitioned assets**: Define `DailyPartitionsDefinition` so each
-  day's data is a separate materialisation unit — enables parallel backfills.
+  day's data is a separate materialisation unit, enabling parallel backfills.
 - **Separate Dagster daemon**: Run `dagster-daemon` as an independent service for
   robust schedule/sensor execution, separate from the web server.
 - **Object storage staging**: Land raw API responses as JSON in S3/GCS before
   loading into PostgreSQL. Enables replay without re-calling the API.
 
-### Long-term (1000× — 30M+ rows, near-real-time)
+### Long-term (1000x, 30M+ rows, near-real-time)
 
 - **ClickHouse cluster**: Enable ReplicatedMergeTree / Distributed tables for
   horizontal read scaling and fault tolerance.

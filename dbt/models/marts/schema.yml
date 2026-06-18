@@ -15,15 +15,15 @@ models:
         data_tests:
           - not_null
       - name: population_total
-        description: "SP.POP.TOTL — Total population."
+        description: "SP.POP.TOTL:Total population."
       - name: gdp_current_usd
-        description: "NY.GDP.MKTP.CD — GDP in current US dollars."
+        description: "NY.GDP.MKTP.CD:GDP in current US dollars."
       - name: inflation_annual_pct
-        description: "FP.CPI.TOTL.ZG — Inflation, consumer prices annual %."
+        description: "FP.CPI.TOTL.ZG:Inflation, consumer prices annual %."
       - name: unemployment_total_pct
-        description: "SL.UEM.TOTL.ZS — Unemployment, total % of labour force."
+        description: "SL.UEM.TOTL.ZS:Unemployment, total % of labour force."
       - name: gdp_per_capita_current_usd
-        description: "NY.GDP.PCAP.CD — GDP per capita in current US dollars."
+        description: "NY.GDP.PCAP.CD:GDP per capita in current US dollars."
       - name: is_aggregate
         description: "True when the row represents a regional or income-level aggregate."
 
