@@ -1,0 +1,24 @@
+# macOS metadata — never commit
+.DS_Store
+
+# dbt build output — generated on every run, not source code
+dbt/target/
+dbt/logs/
+dbt/.user.yml
+dbt/dbt_packages/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+.venv/
+venv/
+
+# Environment — never commit real credentials
+.env
+
+# Docker volumes (if accidentally created locally)
+postgres_data/
+clickhouse_data/
+dagster_home/

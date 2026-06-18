@@ -1,0 +1,108 @@
+x-common-env: &common-env
+  POSTGRES_HOST: postgres
+  POSTGRES_PORT: "5432"
+  POSTGRES_DB: worldbank_oltp
+  POSTGRES_USER: worldbank
+  POSTGRES_PASSWORD: worldbank_pass
+  CLICKHOUSE_HOST: clickhouse
+  CLICKHOUSE_PORT: "9000"
+  CLICKHOUSE_HTTP_PORT: "8123"
+  CLICKHOUSE_DB: worldbank_analytics
+  CLICKHOUSE_USER: default
+  CLICKHOUSE_PASSWORD: ""
+  WB_BASE_URL: https://api.worldbank.org/v2
+  WB_DATE_RANGE: "2000:2024"
+  WB_PER_PAGE: "20000"
+  WB_SOURCE_ID: "2"
+  WB_REQUEST_TIMEOUT: "60"
+  WB_MAX_RETRIES: "5"
+
+services:
+
+  # ── PostgreSQL OLTP ─────────────────────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: worldbank_oltp
+      POSTGRES_USER: worldbank
+      POSTGRES_PASSWORD: worldbank_pass
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./sql/postgres_init.sql:/docker-entrypoint-initdb.d/01_init.sql:ro
+    ports:
+      - "5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U worldbank -d worldbank_oltp"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # ── ClickHouse OLAP ─────────────────────────────────────────────────────────
+  clickhouse:
+    image: clickhouse/clickhouse-server:24.3-alpine
+    restart: unless-stopped
+    environment:
+      CLICKHOUSE_DB: worldbank_analytics
+      CLICKHOUSE_USER: default
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+    volumes:
+      - clickhouse_data:/var/lib/clickhouse
+      - ./sql/clickhouse_init.sql:/docker-entrypoint-initdb.d/01_init.sql:ro
+    ports:
+      - "8123:8123"   # HTTP interface (used by dbt)
+      - "9000:9000"   # Native TCP interface (used by Python client)
+    healthcheck:
+      test: ["CMD-SHELL", "clickhouse-client --query 'SELECT 1'"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+
+  # ── Ingestion (one-shot, runs then exits) ───────────────────────────────────
+  ingestion:
+    build:
+      context: ./ingestion
+      dockerfile: Dockerfile
+    environment:
+      <<: *common-env
+      DBT_PROJECT_DIR: /dbt
+      DBT_PROFILES_DIR: /dbt
+    depends_on:
+      postgres:
+        condition: service_healthy
+      clickhouse:
+        condition: service_healthy
+    volumes:
+      - ./ingestion:/app   # live-mount for easy re-runs
+      - ./dbt:/dbt:ro      # dbt project for step 3 of run_pipeline.py
+    restart: "no"
+
+  # ── Dagster Orchestration ───────────────────────────────────────────────────
+  dagster:
+    build:
+      context: ./orchestration
+      dockerfile: Dockerfile
+    environment:
+      <<: *common-env
+      DAGSTER_HOME: /dagster_home
+      INGESTION_DIR: /ingestion
+      DBT_PROJECT_DIR: /dbt
+      DBT_PROFILES_DIR: /dbt
+      PYTHONPATH: /ingestion
+    depends_on:
+      postgres:
+        condition: service_healthy
+      clickhouse:
+        condition: service_healthy
+    volumes:
+      - ./ingestion:/ingestion:ro   # ingestion code available to Dagster ops
+      - ./dbt:/dbt:ro               # dbt project available for subprocess runs
+      - dagster_home:/dagster_home
+    ports:
+      - "3000:3000"
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  clickhouse_data:
+  dagster_home:

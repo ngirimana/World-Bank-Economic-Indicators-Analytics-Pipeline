@@ -1,0 +1,54 @@
+version: 2
+
+models:
+  - name: mart_country_year_economy
+    description: >
+      One row per country per year with all five World Bank indicators pivoted into columns.
+      Includes an is_aggregate flag to distinguish sovereign countries from regional/income-group aggregates.
+    columns:
+      - name: country_code
+        description: "ISO 3-char country/region code."
+        data_tests:
+          - not_null
+      - name: year
+        description: "Observation year (2000-2024)."
+        data_tests:
+          - not_null
+      - name: population_total
+        description: "SP.POP.TOTL — Total population."
+      - name: gdp_current_usd
+        description: "NY.GDP.MKTP.CD — GDP in current US dollars."
+      - name: inflation_annual_pct
+        description: "FP.CPI.TOTL.ZG — Inflation, consumer prices annual %."
+      - name: unemployment_total_pct
+        description: "SL.UEM.TOTL.ZS — Unemployment, total % of labour force."
+      - name: gdp_per_capita_current_usd
+        description: "NY.GDP.PCAP.CD — GDP per capita in current US dollars."
+      - name: is_aggregate
+        description: "True when the row represents a regional or income-level aggregate."
+
+  - name: mart_economic_growth_features
+    description: >
+      ML-ready feature store with year-over-year growth rates, 1-year lags,
+      and 3-year rolling averages for key economic indicators.
+    columns:
+      - name: country_code
+        description: "ISO 3-char country/region code."
+        data_tests:
+          - not_null
+      - name: year
+        description: "Observation year."
+        data_tests:
+          - not_null
+      - name: population_growth_pct
+        description: "Year-over-year population growth rate (%)."
+      - name: gdp_growth_pct
+        description: "Year-over-year GDP growth rate (%)."
+      - name: gdp_per_capita_growth_pct
+        description: "Year-over-year GDP per capita growth rate (%)."
+      - name: rolling_3_year_avg_gdp_per_capita
+        description: "3-year rolling average of GDP per capita."
+      - name: rolling_3_year_avg_inflation
+        description: "3-year rolling average of inflation."
+      - name: rolling_3_year_avg_unemployment
+        description: "3-year rolling average of unemployment rate."

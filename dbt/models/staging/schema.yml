@@ -1,0 +1,36 @@
+version: 2
+
+sources:
+  - name: worldbank_analytics
+    database: worldbank_analytics
+    schema: worldbank_analytics
+    tables:
+      - name: raw_worldbank_indicator_values
+        description: "Raw World Bank indicator values replicated from PostgreSQL."
+
+models:
+  - name: stg_worldbank_indicator_values
+    description: "Cleaned and standardized World Bank indicator values."
+    columns:
+      - name: country_code
+        description: "ISO 3-char country/region code."
+        data_tests:
+          - not_null
+
+      - name: indicator_code
+        description: "World Bank indicator code."
+        data_tests:
+          - not_null
+          - accepted_values:
+              values:
+                - "SP.POP.TOTL"
+                - "NY.GDP.MKTP.CD"
+                - "FP.CPI.TOTL.ZG"
+                - "SL.UEM.TOTL.ZS"
+                - "NY.GDP.PCAP.CD"
+
+      - name: year
+        description: "Observation year."
+        data_tests:
+          - not_null
+
